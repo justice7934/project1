@@ -1,0 +1,101 @@
+- name: Ensure firewalld is installed
+  become: yes
+  yum:
+    name: firewalld
+    state: present
+
+- name: Ensure firewalld is running
+  become: yes
+  systemd:
+    name: firewalld
+    state: started
+    enabled: yes
+
+# Outbound DNS (yum, pip 필수)
+- name: Allow DNS service
+  become: yes
+  ansible.posix.firewalld:
+    service: dns
+    permanent: yes
+    state: enabled
+    immediate: yes
+
+# Outbound HTTPS (yum, pip)
+- name: Allow HTTPS service
+  become: yes
+  ansible.posix.firewalld:
+    service: https
+    permanent: yes
+    state: enabled
+    immediate: yes
+
+# ICMP (ping 허용)
+- name: Allow ICMP (ping)
+  become: yes
+  ansible.posix.firewalld:
+    icmp_block: echo-request
+    state: disabled
+    permanent: yes
+    immediate: yes
+
+# -----------------------------
+# System & App setup
+# -----------------------------
+
+- name: Install required system packages
+  become: yes
+  yum:
+    name:
+      - python3
+      - python3-pip
+    state: present
+
+- name: Create FastAPI app directory
+  become: yes
+  file:
+    path: /opt/fastapi-app/app
+    state: directory
+    owner: ansible
+    group: ansible
+    mode: '0755'
+
+- name: Copy FastAPI application files
+  become: yes
+  copy:
+    src: app/
+    dest: /opt/fastapi-app/app/
+    owner: ansible
+    group: ansible
+    mode: '0644'
+
+- name: Create Python virtual environment and install dependencies
+  become: yes
+  pip:
+    requirements: /opt/fastapi-app/app/requirements.txt
+    virtualenv: /opt/fastapi-app/venv
+    virtualenv_python: python3
+
+- name: Install FastAPI systemd service
+  become: yes
+  template:
+    src: fastapi.service.j2
+    dest: /etc/systemd/system/fastapi.service
+    mode: '0644'
+  notify: restart fastapi
+
+- name: Enable and start FastAPI service
+  become: yes
+  systemd:
+    name: fastapi
+    enabled: yes
+    state: started
+    daemon_reload: yes
+
+# Inbound FastAPI (nginx → api)
+- name: Allow FastAPI port (8000/tcp)
+  become: yes
+  ansible.posix.firewalld:
+    port: 8000/tcp
+    permanent: yes
+    state: enabled
+    immediate: yes

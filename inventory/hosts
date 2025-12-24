@@ -1,0 +1,12 @@
+[nginx]
+vm1-1 ansible_connection=local
+
+[api]
+vm1-2 ansible_host=192.168.20.20
+
+[auth]
+vm1-3 ansible_host=192.168.20.30
+
+[all:vars]
+ansible_user=ansible
+

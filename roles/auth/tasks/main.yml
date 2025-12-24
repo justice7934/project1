@@ -1,0 +1,110 @@
+---
+- name: Install system packages
+  become: yes
+  yum:
+    name:
+      - python3
+      - python3-pip
+    state: present
+
+- name: Create auth app directory
+  become: yes
+  file:
+    path: /opt/auth-app/app
+    state: directory
+    owner: ansible
+    group: ansible
+    mode: '0755'
+
+- name: Copy auth application files
+  become: yes
+  copy:
+    src: app/
+    dest: /opt/auth-app/app/
+    owner: ansible
+    group: ansible
+    mode: '0644'
+
+- name: Create Python venv for auth app
+  become: yes
+  command: python3 -m venv /opt/auth-app/venv
+  args:
+    creates: /opt/auth-app/venv/bin/activate
+
+- name: Upgrade pip in auth venv
+  become: yes
+  command: /opt/auth-app/venv/bin/pip install --upgrade pip
+
+- name: Install auth app dependencies
+  become: yes
+  command: /opt/auth-app/venv/bin/pip install -r /opt/auth-app/app/requirements.txt
+
+- name: Install auth systemd service
+  become: yes
+  template:
+    src: auth.service.j2
+    dest: /etc/systemd/system/auth.service
+    mode: '0644'
+  notify: restart auth
+
+- name: Enable and start auth service
+  become: yes
+  systemd:
+    name: auth
+    enabled: yes
+    state: started
+    daemon_reload: yes
+
+# -----------------------------
+# Firewall configuration
+# -----------------------------
+
+- name: Ensure firewalld is installed
+  become: yes
+  yum:
+    name: firewalld
+    state: present
+
+- name: Ensure firewalld is running
+  become: yes
+  systemd:
+    name: firewalld
+    state: started
+    enabled: yes
+
+# Inbound Auth (nginx → auth)
+- name: Allow Auth service port (9000/tcp)
+  become: yes
+  ansible.posix.firewalld:
+    port: 9000/tcp
+    permanent: yes
+    state: enabled
+    immediate: yes
+
+# Outbound DNS
+- name: Allow DNS service
+  become: yes
+  ansible.posix.firewalld:
+    service: dns
+    permanent: yes
+    state: enabled
+    immediate: yes
+
+# Outbound HTTPS (pip, 외부 API)
+- name: Allow HTTPS service
+  become: yes
+  ansible.posix.firewalld:
+    service: https
+    permanent: yes
+    state: enabled
+    immediate: yes
+
+# ICMP (ping 허용)
+- name: Allow ICMP (ping)
+  become: yes
+  ansible.posix.firewalld:
+    icmp_block: echo-request
+    state: disabled
+    permanent: yes
+    immediate: yes
+

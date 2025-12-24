@@ -1,0 +1,19 @@
+server {
+    listen 80;
+    server_name _;
+
+    # FastAPI
+    location / {
+        proxy_pass http://192.168.20.20:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    # Auth Server
+    location /auth/ {
+        proxy_pass http://192.168.20.30:9000/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}
+

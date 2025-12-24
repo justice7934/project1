@@ -1,0 +1,6 @@
+---
+- name: restart auth
+  systemd:
+    name: auth
+    state: restarted
+

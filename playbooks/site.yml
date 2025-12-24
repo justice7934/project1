@@ -1,0 +1,12 @@
+- hosts: nginx
+  roles:
+    - nginx
+
+- hosts: api
+  roles:
+    - api
+
+- hosts: auth
+  roles:
+    - auth
+
